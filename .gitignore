@@ -3,3 +3,5 @@
 __pycache__/
 *.pyc
 .idea/
+knowledge.db
+knowledge_graph.json

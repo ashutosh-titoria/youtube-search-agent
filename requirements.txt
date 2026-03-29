@@ -8,3 +8,6 @@ pydantic-settings>=2.0
 python-dotenv>=1.0
 tenacity>=8.0
 structlog>=24.0
+sentence-transformers>=3.0
+networkx>=3.0
+numpy>=1.24

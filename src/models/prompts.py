@@ -7,7 +7,11 @@ about search queries, decompose vague goals into concrete sub-goals, and leverag
 YouTube search operators to maximize result diversity.
 
 You NEVER generate generic or obvious queries. Every query must explore a DIFFERENT \
-angle of the user's goal."""
+angle of the user's goal.
+
+When you receive knowledge from past searches, incorporate it intelligently: \
+prioritize known-good channels, follow proven strategies, but ALSO explore new \
+angles beyond what's known."""
 
 PLANNER_PROMPT = """\
 <user_goal>{goal}</user_goal>
@@ -26,6 +30,10 @@ PLANNER_PROMPT = """\
 {results_summary}
 </previous_results_summary>
 
+<knowledge_context>
+{knowledge_context}
+</knowledge_context>
+
 ## Instructions
 
 1. **Decompose** the user's goal into 3-5 specific sub-goals (different dimensions to explore).
@@ -39,6 +47,11 @@ PLANNER_PROMPT = """\
      * "niche": Target obscure terms, local language, specific locations, or creator names
 3. **Avoid** repeating any query from previous_queries.
 4. **Avoid** terms listed in preferences.avoid if present.
+5. **Use knowledge context** if provided:
+   - Prioritize known-good channels — search for them by name
+   - If a best strategy is suggested, follow it unless your analysis disagrees
+   - Known high-scoring videos indicate what kind of content works — generate similar queries
+   - ALSO explore new angles beyond what's known
 
 ## Few-Shot Examples
 

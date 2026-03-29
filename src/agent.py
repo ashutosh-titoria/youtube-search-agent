@@ -1,12 +1,14 @@
 """Core agent orchestrator — the @entrypoint that wires everything together.
 
 Architecture:
+    BEFORE LOOP: Consult knowledge layer for warm start
     For each iteration:
-    1. PLAN  — LLM decomposes goal into diverse queries
+    1. PLAN  — LLM decomposes goal into diverse queries (with knowledge context)
     2. SEARCH — Fan-out all queries in parallel via @task
-    3. FILTER — Dedup + diversity enforcement
+    3. FILTER — Dedup (semantic if embeddings available) + diversity enforcement
     4. EVALUATE — 5-axis rubric scoring of ALL accumulated candidates
     5. REFLECT — Self-critique and strategy switching (if continuing)
+    AFTER LOOP: Persist knowledge (videos, channels, strategies, preferences)
 
     Loop terminates when:
     - Evaluation satisfaction >= 8, OR
@@ -45,7 +47,47 @@ def youtube_search_agent(goal: str) -> FinalResult:
     preferences: dict = {"avoid": []}
     strategy = "keyword"
     evaluation = None
+    plan = None
     iterations_used = 0
+
+    # ── KNOWLEDGE LAYER INIT ─────────────────────────────────────────
+    knowledge = None
+    graph = None
+    embedding_mgr = None
+    knowledge_context = ""
+
+    if settings.enable_knowledge_layer:
+        try:
+            from src.memory.knowledge_store import SQLiteKnowledgeStore
+            from src.memory.knowledge_graph import KnowledgeGraph
+
+            if settings.enable_embeddings:
+                from src.memory.embeddings import get_embedding_manager
+                embedding_mgr = get_embedding_manager(settings.embedding_model)
+
+            if settings.enable_knowledge_graph:
+                graph = KnowledgeGraph(graph_path=settings.knowledge_graph_path)
+
+            knowledge = SQLiteKnowledgeStore(
+                db_path=settings.knowledge_db_path,
+                embedding_manager=embedding_mgr,
+                graph=graph,
+            )
+
+            # Build planner context from accumulated knowledge
+            knowledge_context = knowledge.build_planner_context(goal)
+
+            # Override starting strategy if knowledge suggests one
+            best_strategy = knowledge.get_best_strategy(goal)
+            if best_strategy:
+                strategy = best_strategy
+                log.info("agent.warm_start", strategy=strategy, context_len=len(knowledge_context))
+            elif knowledge_context:
+                log.info("agent.knowledge_loaded", context_len=len(knowledge_context))
+
+        except Exception as e:
+            log.warning("agent.knowledge_init_failed", error=str(e))
+            knowledge = None
 
     log.info("agent.start", goal=goal, max_iterations=settings.max_iterations)
 
@@ -60,6 +102,7 @@ def youtube_search_agent(goal: str) -> FinalResult:
             previous_queries=all_queries,
             candidates=all_candidates,
             strategy=strategy,
+            knowledge_context=knowledge_context,
         ).result()
 
         new_queries = plan.queries
@@ -84,12 +127,13 @@ def youtube_search_agent(goal: str) -> FinalResult:
 
         log.info("agent.searched", raw_results=len(batch_results))
 
-        # --- 3. FILTER ---
+        # --- 3. FILTER (with semantic dedup if embeddings available) ---
         filtered = filter_candidates(
             new_candidates=batch_results,
             existing_candidates=all_candidates,
             seen_ids=seen_ids,
             preferences=preferences,
+            embedding_manager=embedding_mgr,
         )
 
         seen_ids.update(c.video_id for c in filtered)
@@ -130,16 +174,11 @@ def youtube_search_agent(goal: str) -> FinalResult:
             ).result()
 
             strategy = reflection.next_strategy
-            # Merge reflection insights into preferences
-            if reflection.what_failed:
-                for failure in reflection.what_failed:
-                    if "avoid" not in failure.lower():
-                        continue
-                log.info(
-                    "agent.reflected",
-                    next_strategy=strategy,
-                    reasoning=reflection.reasoning[:100],
-                )
+            log.info(
+                "agent.reflected",
+                next_strategy=strategy,
+                reasoning=reflection.reasoning[:100],
+            )
 
     # --- 6. COMPOSE ---
     if evaluation is None:
@@ -158,6 +197,66 @@ def youtube_search_agent(goal: str) -> FinalResult:
         evaluation=evaluation,
         iterations_used=iterations_used,
     )
+
+    # ── KNOWLEDGE PERSISTENCE ────────────────────────────────────────
+    if knowledge and evaluation:
+        try:
+            score_map = {s.video_id: s for s in evaluation.scores}
+
+            # Store scored videos and update channel reputation
+            for candidate in all_candidates:
+                video_score = score_map.get(candidate.video_id)
+                if video_score:
+                    knowledge.store_video(candidate, video_score, strategy, goal)
+
+                    # Store negative signals for very low-scoring channels
+                    if video_score.overall < 3.0:
+                        knowledge.store_negative_signal(
+                            candidate.channel_id, goal,
+                            reason=f"Low score ({video_score.overall:.1f}/10)"
+                        )
+
+            # Store strategy effectiveness
+            knowledge.store_strategy_result(goal, strategy, evaluation.satisfaction)
+
+            # Extract implicit preferences from high-scoring patterns
+            high_scorers = [s for s in evaluation.scores if s.overall >= 8.0]
+            if high_scorers:
+                high_uniqueness = [s for s in high_scorers if s.uniqueness >= 8]
+                if len(high_uniqueness) >= 2:
+                    knowledge.store_preference(
+                        "Prefers niche, unique content over mainstream",
+                        context=goal,
+                        reason=f"{len(high_uniqueness)} high-uniqueness videos scored well",
+                    )
+
+            # Persist to knowledge graph
+            if graph and plan:
+                graph.merge_from_search(
+                    videos=all_candidates,
+                    scores=score_map,
+                    sub_goals=plan.sub_goals,
+                )
+
+            # Store session metadata
+            knowledge.store_session(
+                session_id=str(id(result)),
+                goal=goal,
+                goal_type=goal,
+                strategy_used=strategy,
+                iterations_used=iterations_used,
+                final_satisfaction=evaluation.satisfaction,
+                total_candidates=len(all_candidates),
+                videos_returned=len(result.videos),
+            )
+
+            log.info("agent.knowledge_stored", videos=len(all_candidates))
+
+        except Exception as e:
+            log.warning("agent.knowledge_store_failed", error=str(e))
+
+        finally:
+            knowledge.close()
 
     log.info(
         "agent.complete",

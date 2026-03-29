@@ -26,6 +26,7 @@ def plan_queries(
     previous_queries: list[str],
     candidates: list[VideoCandidate],
     strategy: str,
+    knowledge_context: str = "",
 ) -> QueryPlan:
     """Generate a diverse set of YouTube search queries for the given goal."""
     settings = get_settings()
@@ -40,6 +41,7 @@ def plan_queries(
         preferences=json.dumps(preferences, indent=2),
         previous_queries="\n".join(f"- {q}" for q in previous_queries) or "None yet.",
         results_summary=_summarize_results(candidates),
+        knowledge_context=knowledge_context or "No prior knowledge available — explore broadly.",
     )
 
     return llm.invoke([

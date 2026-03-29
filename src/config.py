@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     max_llm_calls_per_search: int = 12
     youtube_api_budget: int = 2000
 
+    # Knowledge layer
+    knowledge_db_path: str = "knowledge.db"
+    knowledge_graph_path: str = "knowledge_graph.json"
+    embedding_model: str = "all-MiniLM-L6-v2"
+    semantic_dedup_threshold: float = 0.85
+    enable_knowledge_layer: bool = True
+    enable_embeddings: bool = True
+    enable_knowledge_graph: bool = True
+
 
 def get_settings() -> Settings:
     return Settings()

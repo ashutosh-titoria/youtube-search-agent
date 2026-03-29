@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 from collections import Counter
+from typing import TYPE_CHECKING
 
 from src.models.schemas import VideoCandidate
 from src.utils.dedup import deduplicate
+
+if TYPE_CHECKING:
+    from src.memory.embeddings import EmbeddingManager
 
 MAX_VIDEOS_PER_CHANNEL = 2
 
@@ -14,6 +18,7 @@ def filter_candidates(
     existing_candidates: list[VideoCandidate],
     seen_ids: set[str],
     preferences: dict | None = None,
+    embedding_manager: EmbeddingManager | None = None,
 ) -> list[VideoCandidate]:
     """Apply dedup, constraint filtering, and diversity caps.
 
@@ -21,8 +26,8 @@ def filter_candidates(
     """
     prefs = preferences or {}
 
-    # Step 1: Dedup (ID + title similarity)
-    unique = deduplicate(new_candidates, existing_candidates, seen_ids)
+    # Step 1: Dedup (ID + title similarity, or semantic if embeddings available)
+    unique = deduplicate(new_candidates, existing_candidates, seen_ids, embedding_manager)
 
     # Step 2: Constraint filtering
     filtered = []
