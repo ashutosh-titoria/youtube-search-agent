@@ -1,0 +1,10 @@
+langgraph>=0.4
+langchain-core>=0.3
+langchain-openai>=0.3
+google-api-python-client>=2.100
+youtube-transcript-api>=1.0
+pydantic>=2.0
+pydantic-settings>=2.0
+python-dotenv>=1.0
+tenacity>=8.0
+structlog>=24.0
