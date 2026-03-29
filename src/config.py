@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     )
 
     youtube_api_key: str
-    openai_api_key: str
-    llm_model: str = "gpt-4o"
+    groq_api_key: str
+    llm_model: str = "llama-3.3-70b-versatile"
     max_iterations: int = 4
     max_results_per_query: int = 10
     max_llm_calls_per_search: int = 12

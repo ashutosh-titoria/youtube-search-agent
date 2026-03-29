@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 from langgraph.func import task
 
 from src.config import get_settings
@@ -11,7 +11,7 @@ from src.models.prompts import EVALUATOR_PROMPT, EVALUATOR_SYSTEM
 from src.models.schemas import EvaluationResult, VideoCandidate
 
 
-def _candidates_to_json(candidates: list[VideoCandidate], limit: int = 25) -> str:
+def _candidates_to_json(candidates: list[VideoCandidate], limit: int = 15) -> str:
     """Serialize candidates for the evaluator prompt (truncated for token budget)."""
     # Sort by view count ascending so hidden gems are visible early
     sorted_candidates = sorted(candidates, key=lambda c: c.view_count)[:limit]
@@ -25,8 +25,7 @@ def _candidates_to_json(candidates: list[VideoCandidate], limit: int = 25) -> st
             "likes": c.like_count,
             "published": c.published_at[:10] if c.published_at else "unknown",
             "duration_sec": c.duration_seconds,
-            "description": c.description[:300],
-            "tags": c.tags[:10],
+            "description": c.description[:200],
         })
     return json.dumps(items, indent=2)
 
@@ -48,9 +47,10 @@ def evaluate_results(
         )
 
     settings = get_settings()
-    llm = ChatOpenAI(
+    llm = ChatGroq(
         model=settings.llm_model,
-        api_key=settings.openai_api_key,
+        api_key=settings.groq_api_key,
+        max_tokens=4096,
     ).with_structured_output(EvaluationResult)
 
     prompt = EVALUATOR_PROMPT.format(

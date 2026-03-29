@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 
 from src.config import get_settings
 from src.models.prompts import COMPOSER_PROMPT, COMPOSER_SYSTEM
@@ -69,9 +69,9 @@ def compose_output(
         })
 
     settings = get_settings()
-    llm = ChatOpenAI(
+    llm = ChatGroq(
         model=settings.llm_model,
-        api_key=settings.openai_api_key,
+        api_key=settings.groq_api_key,
     ).with_structured_output(FinalResult)
 
     prompt = COMPOSER_PROMPT.format(

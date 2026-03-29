@@ -1,7 +1,7 @@
 """Reflector node — self-critique and adaptive strategy switching."""
 from __future__ import annotations
 
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 from langgraph.func import task
 
 from src.config import get_settings
@@ -28,9 +28,9 @@ def reflect(
 ) -> ReflectionResult:
     """Analyze what worked/failed and recommend a strategy shift."""
     settings = get_settings()
-    llm = ChatOpenAI(
+    llm = ChatGroq(
         model=settings.llm_model,
-        api_key=settings.openai_api_key,
+        api_key=settings.groq_api_key,
     ).with_structured_output(ReflectionResult)
 
     prompt = REFLECTOR_PROMPT.format(

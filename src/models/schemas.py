@@ -57,7 +57,7 @@ class VideoScore(BaseModel):
     uniqueness: int = Field(ge=1, le=10, description="How different from mainstream content")
     authority: int = Field(ge=1, le=10, description="Channel credibility and expertise")
     overall: float = Field(description="Weighted composite score")
-    reasoning: str = Field(description="Why this video received this score")
+    reasoning: str = Field(default="", description="Why this video received this score")
 
 
 class EvaluationResult(BaseModel):
