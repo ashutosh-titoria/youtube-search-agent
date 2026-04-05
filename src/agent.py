@@ -58,21 +58,30 @@ def youtube_search_agent(goal: str) -> FinalResult:
 
     if settings.enable_knowledge_layer:
         try:
-            from src.memory.knowledge_store import SQLiteKnowledgeStore
-            from src.memory.knowledge_graph import KnowledgeGraph
+            if settings.use_cognee:
+                from src.memory.cognee_store import CogneeKnowledgeStore
+                knowledge = CogneeKnowledgeStore(
+                    groq_api_key=settings.groq_api_key,
+                    data_root=settings.cognee_data_root,
+                    cognify_batch_size=settings.cognee_cognify_batch_size,
+                )
+                log.info("agent.cognee_store_init")
+            else:
+                from src.memory.knowledge_store import SQLiteKnowledgeStore
+                from src.memory.knowledge_graph import KnowledgeGraph
 
-            if settings.enable_embeddings:
-                from src.memory.embeddings import get_embedding_manager
-                embedding_mgr = get_embedding_manager(settings.embedding_model)
+                if settings.enable_embeddings:
+                    from src.memory.embeddings import get_embedding_manager
+                    embedding_mgr = get_embedding_manager(settings.embedding_model)
 
-            if settings.enable_knowledge_graph:
-                graph = KnowledgeGraph(graph_path=settings.knowledge_graph_path)
+                if settings.enable_knowledge_graph:
+                    graph = KnowledgeGraph(graph_path=settings.knowledge_graph_path)
 
-            knowledge = SQLiteKnowledgeStore(
-                db_path=settings.knowledge_db_path,
-                embedding_manager=embedding_mgr,
-                graph=graph,
-            )
+                knowledge = SQLiteKnowledgeStore(
+                    db_path=settings.knowledge_db_path,
+                    embedding_manager=embedding_mgr,
+                    graph=graph,
+                )
 
             # Build planner context from accumulated knowledge
             knowledge_context = knowledge.build_planner_context(goal)

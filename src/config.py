@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     enable_embeddings: bool = True
     enable_knowledge_graph: bool = True
 
+    # Cognee backend (set USE_COGNEE=true to replace SQLite+NetworkX with Cognee)
+    use_cognee: bool = False
+    cognee_data_root: str = ".cognee_db"
+    cognee_cognify_batch_size: int = 5
+
 
 def get_settings() -> Settings:
     return Settings()

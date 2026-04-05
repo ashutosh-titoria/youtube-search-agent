@@ -11,3 +11,4 @@ structlog>=24.0
 sentence-transformers>=3.0
 networkx>=3.0
 numpy>=1.24
+cognee>=0.5.5
